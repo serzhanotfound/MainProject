@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Locale;
 
 public class FlightStorage {
     public static void save(Path file, ArrayList<Flight> flights)throws IOException {
@@ -28,7 +30,8 @@ public class FlightStorage {
     public static ArrayList<Flight> load(Path file) throws IOException{
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
         ArrayList<Flight> loadedFlights = new ArrayList<>();
-        
+        HashSet<String> flightNumbers = new HashSet<>();
+
         if(lines.size() % 6 != 0) {
             throw new IllegalArgumentException("Неверный формат данных");
         }
@@ -43,6 +46,12 @@ public class FlightStorage {
             BigDecimal price = new BigDecimal(lines.get(i+5));
 
             Flight newFlight = new Flight(flightNumber, departureCity, arrivalCity, totalSeats, localDateTime, price);
+        
+            String normalizedFlightNumber = newFlight.getFlightNumber().toUpperCase(Locale.ROOT);
+            if(!flightNumbers.add(normalizedFlightNumber)){
+                throw new IllegalArgumentException("Повторный номер рейса: " + newFlight.getFlightNumber());
+            }
+            
             loadedFlights.add(newFlight);
         }
         return loadedFlights;

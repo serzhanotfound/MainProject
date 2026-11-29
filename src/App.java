@@ -8,27 +8,53 @@ import java.time.LocalDate;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.nio.file.NoSuchFileException;
 
 public class App {
     public static void main(String[] args) {
         ArrayList<Flight> flights = new ArrayList<>();
-        ArrayList<Ticket> tickets = new ArrayList<>();
-        Flight flight1 = new Flight("DEMO101", "Алматы", "Астана", 20, LocalDateTime.of(2026, 12, 10, 14, 30),
-                new BigDecimal("25000.00"));
-        Flight flight2 = new Flight("DEM102", "Алматы", "Актау", 25, LocalDateTime.of(2026, 12, 10, 14, 30),
-                new BigDecimal("30000.00"));
-        Flight flight3 = new Flight("DEM103", "Алматы", "Берлин", 30, LocalDateTime.of(2026, 12, 10, 14, 30),
-                new BigDecimal("45000.00"));
-        Flight flight4 = new Flight("DEM104", "Тараз", "Актау", 20, LocalDateTime.now().plusSeconds(30),
-                new BigDecimal("50000.00"));
-        flights.add(flight1);
-        flights.add(flight2);
-        flights.add(flight3);
-        flights.add(flight4);
+        ArrayList<Ticket> tickets;
+        int nextTicketNumber;
+        TicketService service = new TicketService();
         Passenger passenger = new Passenger("Алия", "Омарова");
 
-        TicketService service = new TicketService();
-        int nextTicketNumber = 1;
+        Path flightsFile = Path.of("flights.txt");
+        Path ticketsFile = Path.of("tickets.txt");
+
+        try{
+            flights = FlightStorage.load(flightsFile);
+        } catch(NoSuchFileException e){
+            flights = new ArrayList<>();
+            System.out.println("Файл рейсов пока нет. Расписане пуст");
+        } catch(IOException e){
+            System.out.println("Ошибка чтения рейсво: " + e.getMessage());
+        } catch(IllegalArgumentException e){
+            System.out.println("Некорректные данные рейсов: " + e.getMessage());
+        } catch(DateTimeParseException e){
+            System.out.println("Некорректная дата в файле рейсов" + e.getMessage());
+            return;
+        }
+
+        System.out.println("Загружено рейсов");
+
+        try{
+            tickets = TicketStorage.load(ticketsFile, flights);
+            nextTicketNumber = findNextTicketNumber(tickets);
+        } catch(NoSuchFileException e){
+            tickets = new ArrayList<>();
+            nextTicketNumber = 1;
+            System.out.println("Файл билетов пока нет. ");
+        } catch(IOException e){
+            System.out.println("Ошибка чтения билетов: " + e.getMessage());
+            return;
+        } catch(IllegalArgumentException e){
+            System.out.println("Некорректные данные билетов: " + e.getMessage());
+            return;
+        }
+
+        System.out.println("Загружено билетов: " + tickets.size());
+        System.out.println("Следующий номер билета Т: " + nextTicketNumber);
+
         System.out.println("=== Авиасистема ===");
 
         Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8);
@@ -69,7 +95,7 @@ public class App {
                     try {
                         System.out.println("Номер рейса: ");
                         String flightNum = scanner.nextLine().strip();
-                        Flight newFlight = findFlightByNumber(flights, flightNum);
+                        Flight newFlight = FlightService.findFlightByNumber(flights, flightNum);
                         if (newFlight == null) {
                             throw new IllegalArgumentException("Рейс не найден!");
                         }
@@ -134,7 +160,7 @@ public class App {
                     try {
                         System.out.println("Введите номер рейса: ");
                         String flightNum = scanner.nextLine().strip();
-                        Flight selectedflight = findFlightByNumber(flights, flightNum);
+                        Flight selectedflight = FlightService.findFlightByNumber(flights, flightNum);
                         if (selectedflight == null) {
                             throw new IllegalArgumentException("Рейс не найден");
                         }
@@ -160,7 +186,7 @@ public class App {
                         LocalDateTime departureTime = LocalDateTime.parse(scanner.nextLine().strip());
                         System.out.println("Введите номер рейса: ");
                         String flightNumber = scanner.nextLine().strip();
-                        if (findFlightByNumber(flights, flightNumber) != null) {
+                        if (FlightService.findFlightByNumber(flights, flightNumber) != null) {
                             throw new IllegalArgumentException("Рейс с таким номером уже существует");
                         }
                         System.out.println("Введите город отправления: ");
@@ -187,10 +213,10 @@ public class App {
                     }
                 }
                 case "8" -> {
-                    Path flightsFile = Path.of("flights.txt");
                     try {
                         FlightStorage.save(flightsFile, flights);
-                        System.out.println("Рейсы успешно сохранены!");
+                        TicketStorage.save(ticketsFile, tickets);
+                        System.out.println("Рейсы и билеты успешно сохранены!");
                     } catch (IOException e) {
                         System.out.println("Ошибка при сохранений рейсов: " + e.getMessage());
                     }
@@ -243,15 +269,6 @@ public class App {
         return destination;
     }
 
-    private static Flight findFlightByNumber(ArrayList<Flight> flights, String flightNumber) {
-        for (Flight flight : flights) {
-            if (flight.getFlightNumber().equalsIgnoreCase(flightNumber)) {
-                return flight;
-            }
-        }
-        return null;
-    }
-
     private static Ticket findTicketByNumber(ArrayList<Ticket> tickets, String ticketNumber) {
         for (Ticket ticket : tickets) {
             if (ticket.getTicketNumber().equalsIgnoreCase(ticketNumber)) {
@@ -259,5 +276,29 @@ public class App {
             }
         }
         return null;
+    }
+
+    private static int findNextTicketNumber(ArrayList<Ticket> tickets){
+        int maxNumber = 0;
+        for(Ticket ticket : tickets) {
+            String ticketNumber = ticket.getTicketNumber();
+
+            if(!ticketNumber.toLowerCase().startsWith("t")){
+                throw new IllegalArgumentException("Ошибка в данных номера билета: " + ticketNumber);
+            }
+
+            int number = Integer.parseInt(ticketNumber.substring(1));
+            if(number <= 0){
+                throw new IllegalArgumentException("Номер билета должен быть положительным: " + ticketNumber);
+            }
+
+            if(number > maxNumber){
+                maxNumber = number;
+            }
+        }
+        if(maxNumber == Integer.MAX_VALUE){
+            throw new IllegalArgumentException("Нумерация билетов исчерпана");
+        }
+        return maxNumber + 1;
     }
 }

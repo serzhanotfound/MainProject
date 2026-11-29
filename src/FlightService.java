@@ -1,16 +1,15 @@
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.math.BigDecimal;
 
-
-public class FlightService{
+public class FlightService {
     public Flight createFlight(
-        String flightNumber,
-        String departureCity,
-        String arrivalCity,
-        int totalSeats,
-        LocalDateTime departureDateTime,
-        BigDecimal price
-    ){
+            String flightNumber,
+            String departureCity,
+            String arrivalCity,
+            int totalSeats,
+            LocalDateTime departureDateTime,
+            BigDecimal price) {
         if (departureDateTime == null) {
             throw new IllegalArgumentException(
                     "Дата и время отправления должны быть указаны!");
@@ -24,5 +23,14 @@ public class FlightService{
         return new Flight(
                 flightNumber, departureCity, arrivalCity,
                 totalSeats, departureDateTime, price);
-        }
     }
+
+    public static Flight findFlightByNumber(ArrayList<Flight> flights, String flightNumber) {
+        for (Flight flight : flights) {
+            if (flight.getFlightNumber().equalsIgnoreCase(flightNumber)) {
+                return flight;
+            }
+        }
+        return null;
+    }
+}
