@@ -9,6 +9,9 @@ import java.util.List;
 
 public class TicketLoadCheck {
     public static void main(String[] args) throws IOException{
+
+        //===== Проверочный запук функций TicketStorage.save() && TicketStorage.load() =====
+        
         ArrayList<Flight> flights = new ArrayList<>();
 
         Flight flight = new Flight( "CHECK101", "Алматы", "Астана", 2,
