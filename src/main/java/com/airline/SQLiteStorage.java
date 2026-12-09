@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Locale;
 
-public class SQLiteStorage {
+public class SQLiteStorage implements AirlineRepository {
 
     private static Connection openConnection(Path file)
             throws SQLException {
@@ -66,7 +66,8 @@ public class SQLiteStorage {
         }
     }
 
-    public static void save(
+    @Override
+    public void save(
             Path file,
             ArrayList<Flight> flights,
             ArrayList<Ticket> tickets) throws SQLException {
@@ -290,7 +291,8 @@ public class SQLiteStorage {
         return tickets;
     }
 
-    public static AirlineData load(Path file) throws SQLException {
+    @Override
+    public AirlineData load(Path file) throws SQLException {
         initialize(file);
 
         try (Connection connection = openConnection(file)) {

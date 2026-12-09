@@ -12,8 +12,9 @@ public class SQLiteStorageCheck {
     public static void main(String[] args)
             throws IOException, SQLException {
 
-        Path database = Files.createTempDirectory("airline-check-")
-                .resolve("test.db");
+        Path database = Files.createTempDirectory("airline-check-").resolve("test.db");
+        
+        AirlineRepository repository = new SQLiteStorage();
 
         BigDecimal price = new BigDecimal("25000.50");
 
@@ -36,9 +37,9 @@ public class SQLiteStorageCheck {
         tickets.add(first);
         tickets.add(second);
 
-        SQLiteStorage.save(database, flights, tickets);
+        repository.save(database, flights, tickets);
 
-        verify(SQLiteStorage.load(database), price);
+        verify(repository.load(database), price);
         System.out.println("Сохранение и загрузка: успешно.");
 
         // Намеренно создаём конфликт для проверки ограничений БД.
@@ -51,7 +52,7 @@ public class SQLiteStorageCheck {
         boolean rejected = false;
 
         try {
-            SQLiteStorage.save(database, flights, invalidTickets);
+            repository.save(database, flights, invalidTickets);
         } catch (SQLException e) {
             rejected = true;
             System.out.println("Конфликт отклонён: " + e.getMessage());
@@ -60,7 +61,7 @@ public class SQLiteStorageCheck {
         require(rejected, "База пропустила два действующих билета на место.");
 
         // После неудачного сохранения прежние данные должны остаться.
-        verify(SQLiteStorage.load(database), price);
+        verify(repository.load(database), price);
 
         System.out.println("Откат сохранения: успешно.");
         System.out.println("Тестовая база: " + database);
