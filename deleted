@@ -1,0 +1,303 @@
+public class FlightStorage {
+    public static void save(Path file, ArrayList<Flight> flights)throws IOException {
+        
+        Files.write(file, toLines(flights), StandardCharsets.UTF_8);
+    
+    }
+
+    public static ArrayList<Flight> load(Path file) throws IOException{
+        
+        return fromLines(Files.readAllLines(file, StandardCharsets.UTF_8));
+        
+    }
+
+
+    public static ArrayList<String> toLines(ArrayList<Flight> flights){
+        ArrayList<String> data = new ArrayList<>();
+
+        for(Flight flight : flights) {
+            data.add(flight.getFlightNumber());
+            data.add(flight.getDepartureCity());
+            data.add(flight.getArrivalCity());
+            data.add(String.valueOf(flight.getTotalSeats()));
+            data.add(flight.getDepartureTime().toString());
+            data.add(flight.getPrice().toPlainString());
+        }
+
+        return data;
+    }
+
+    public static ArrayList<Flight> fromLines(List<String> lines){
+        ArrayList<Flight> loadedFlights = new ArrayList<>();
+        HashSet<String> flightNumbers = new HashSet<>();
+
+        if(lines.size() % 6 != 0) {
+            throw new IllegalArgumentException("Неверный формат данных");
+        }
+
+        for(int i = 0; i < lines.size(); i += 6){
+            
+            String flightNumber = lines.get(i);
+            String departureCity = lines.get(i+1);
+            String arrivalCity = lines.get(i+2);
+            int totalSeats = Integer.parseInt(lines.get(i+3));
+            LocalDateTime localDateTime = LocalDateTime.parse(lines.get(i+4));
+            BigDecimal price = new BigDecimal(lines.get(i+5));
+
+            Flight newFlight = new Flight(flightNumber, departureCity, arrivalCity, totalSeats, localDateTime, price);
+        
+            String normalizedFlightNumber = newFlight.getFlightNumber().toUpperCase(Locale.ROOT);
+            if(!flightNumbers.add(normalizedFlightNumber)){
+                throw new IllegalArgumentException("Повторный номер рейса: " + newFlight.getFlightNumber());
+            }
+            
+            loadedFlights.add(newFlight);
+        }
+        return loadedFlights;
+
+    }
+
+}
+
+==============================
+==============================
+
+public class TicketStorage {
+    public static void save(Path file, ArrayList<Ticket> tickets) throws IOException {
+        
+        Files.write(file, toLines(tickets), StandardCharsets.UTF_8);
+
+    }
+
+    public static ArrayList<Ticket> load(Path file, ArrayList<Flight> flights) throws IOException{
+        
+        return fromLines(Files.readAllLines(file, StandardCharsets.UTF_8), flights);
+
+    }
+
+    public static ArrayList<String> toLines(ArrayList<Ticket> tickets){
+
+        ArrayList<String> data = new ArrayList<>();
+
+        for (Ticket ticket : tickets) {
+            data.add(ticket.getTicketNumber());
+            data.add(ticket.getFlight().getFlightNumber());
+            data.add(String.valueOf(ticket.getSeat().getNumber()));
+            data.add(ticket.getPassenger().getFirstName());
+            data.add(ticket.getPassenger().getLastName());
+            data.add(ticket.getPriceAtPurchase().toPlainString());
+            data.add(ticket.getStatus().name());
+        }
+
+        return data;
+    }
+
+    public static ArrayList<Ticket> fromLines(List<String> lines, ArrayList<Flight> flights){
+        ArrayList<Ticket> tickets = new ArrayList<>();
+        HashSet<String> ticketNumbers = new HashSet<>();
+        HashSet<Seat> activeSeats = new HashSet<>();
+
+        if(lines.size() % 7 != 0){
+            throw new IllegalArgumentException("Неверный формат данных!");
+        }
+
+        for(int i = 0; i < lines.size(); i += 7){
+            String ticketNumber = lines.get(i);
+            
+            String flightNumber = lines.get(i+1);
+            Flight flight = FlightService.findFlightByNumber(flights, flightNumber);
+            if(flight == null) {
+                throw new IllegalArgumentException("Для билета не найден рейс: " + flightNumber);
+            }
+            
+            int seatNumber = Integer.parseInt(lines.get(i+2));
+            Seat seat = flight.findSeatByNumber(seatNumber);
+            if (seat == null) {
+                throw new IllegalArgumentException(
+                        "На рейсе " + flightNumber
+                        + " нет места №" + seatNumber);
+            }
+
+            String firstName = lines.get(i+3);
+            String lastName = lines.get(i+4);
+            Passenger passenger = new Passenger(firstName, lastName);
+
+            BigDecimal priceAtPurchase = new BigDecimal(lines.get(i+5));
+            TicketStatus status = TicketStatus.valueOf(lines.get(i+6));
+
+            Ticket ticket = Ticket.restore(ticketNumber, flight, passenger, seat, priceAtPurchase, status);
+
+            String normalizedNumber = ticket.getTicketNumber().toUpperCase(Locale.ROOT);
+            
+            if(!ticketNumbers.add(normalizedNumber)){
+                throw new IllegalArgumentException("Повторный номер билета: " + ticket.getTicketNumber());
+            }
+
+            if(ticket.getStatus() == TicketStatus.ACTIVE) {
+                if(seat.isBooked() || !activeSeats.add(seat)) {
+                    throw new IllegalArgumentException("Конфликт действующих билетов: рейс " + flightNumber + ", место №" + seatNumber);
+                }
+            }
+
+            tickets.add(ticket);
+        }
+        for(Seat seat : activeSeats) {
+            seat.book();
+        }
+        return tickets;
+    }
+
+}
+
+
+==============================
+==============================
+
+public class AirlineStorage {
+    public static ArrayList<String> toLines(ArrayList<Flight> flights, ArrayList<Ticket> tickets){
+        ArrayList<String> data = new ArrayList<>();
+        data.add("AIRLINE_V1");
+        data.add("FLIGHTS " + flights.size());
+        data.addAll(FlightStorage.toLines(flights));
+
+        data.add("TICKETS " + tickets.size());
+        data.addAll(TicketStorage.toLines(tickets));
+
+        return data;
+    }
+
+    public static void save(Path file, ArrayList<Flight> flights, ArrayList<Ticket> tickets) throws IOException {
+        ArrayList<String> data = toLines(flights, tickets);
+
+        Path target = file.toAbsolutePath();
+
+        Path temporary = Files.createTempFile(target.getParent(), "airline-", ".tmp");
+
+        Files.write(temporary, data, StandardCharsets.UTF_8);
+
+        Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    public static AirlineData load(Path file) throws IOException {
+        
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+
+        if(lines.size() < 3 || !lines.get(0).equals("AIRLINE_V1")){
+            throw new IllegalArgumentException("Неверный формат или версия данных.");
+        }
+        
+        int flightCount = readCount(lines.get(1), "FLIGHTS");
+        
+        if(flightCount > (lines.size() - 3) / 6){
+            throw new IllegalArgumentException("Недостаточно строк для указанного количества рейсов.");
+        }
+
+        int ticketsHeaderIndex = 2 + flightCount * 6;
+        int ticketCount = readCount(lines.get(ticketsHeaderIndex), "TICKETS");
+
+        int ticketsStart = ticketsHeaderIndex + 1;
+        int ticketsLines = lines.size() - ticketsStart;
+
+        if (ticketsLines % 7 != 0 || ticketCount != ticketsLines / 7) {
+            throw new IllegalArgumentException("Количество строк билетов не соответствует заголовку.");
+        }
+        
+        ArrayList<Flight> loadedFlights = FlightStorage.fromLines(
+            lines.subList(2, ticketsHeaderIndex));
+
+        ArrayList<Ticket> loadedTickets = TicketStorage.fromLines(
+            lines.subList(ticketsStart, lines.size()),
+            loadedFlights);
+
+        return new AirlineData(loadedFlights, loadedTickets);
+    }
+
+    private static int readCount(String header, String section){
+        String[] parts = header.split(" ", -1);
+
+        if(parts.length != 2 || !parts[0].equals(section)){
+             throw new IllegalArgumentException("Неверный заголовок раздела: " + header);
+        }
+        int count = Integer.parseInt(parts[1]);
+
+        if(count < 0){
+            throw new IllegalArgumentException("Количество записей не может быть отрицательным.");
+        }
+        return count;
+    }
+}
+
+
+==============================
+==============================
+
+public class AirlineLoadCheck {
+    public static void main(String[] args) {
+        Path file = Path.of("airline-data.txt");
+        System.out.println("Читаем: " + file.toAbsolutePath());
+
+        try {
+            AirlineData data = AirlineStorage.load(file);
+
+            System.out.println("Рейсов: " + data.getFlights().size());
+
+            for (Flight flight : data.getFlights()) {
+                System.out.println(flight);
+                System.out.println(
+                        "Свободных мест: "
+                        + flight.findAvailableSeats().size());
+            }
+
+            System.out.println("Билетов: " + data.getTickets().size());
+
+            for (Ticket ticket : data.getTickets()) {
+                System.out.println(ticket);
+                System.out.println("Состояние места: " + ticket.getSeat());
+            }
+        } catch (IOException e) {
+            System.out.println("Ошибка чтения: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            System.out.println("Ошибка данных: " + e.getMessage());
+        } catch (DateTimeParseException e) {
+            System.out.println("Ошибка даты: " + e.getMessage());
+        }
+    }
+}
+
+==============================
+==============================
+
+public class TicketLoadCheck {
+    public static void main(String[] args) throws IOException {
+        ArrayList<Flight> flights = new ArrayList<>();
+
+        Flight flight = new Flight("CHECK101", "Алматы", "Астана", 2,
+                LocalDateTime.now().plusDays(1),
+                new BigDecimal("25000.00"));
+        flights.add(flight);
+
+        Path file = Files.createTempFile("tickets-check-", ".txt");
+
+        Files.write(file, List.of(
+                "T1", "CHECK101", "1",
+                "Алия", "Омарова", "25000.00", "CANCELLED",
+
+                "T2", "CHECK101", "1",
+                "Марат", "Асанов", "25000.00", "CANCELLED"), StandardCharsets.UTF_8);
+
+        try {
+            ArrayList<Ticket> tickets = TicketStorage.load(file, flights);
+            System.out.println("Загружено билетов: " + tickets.size());
+        } catch (IllegalArgumentException e) {
+            System.out.println("Загрузка отклонена: " + e.getMessage());
+        }
+
+        System.out.println("После загрузки: " + flight.findSeatByNumber(1));
+        System.out.println("Тестовый файл: " + file.toAbsolutePath());
+    }
+}
+
+
+==============================
+==============================
+
