@@ -14,6 +14,7 @@ public class Flight {
     private LocalDateTime departureDateTime;
     private BigDecimal price;
     private LocalDateTime arrivalDateTime;
+    private FlightStatus status = FlightStatus.SCHEDULED;
 
     public Flight(String flightNumber, String departureCity, String arrivalCity,
             int totalSeats, LocalDateTime departureDateTime, BigDecimal price,
@@ -73,7 +74,8 @@ public class Flight {
                 + ", прибытие: " + arrivalDateTime
                 + ", длительность: " + getDuration().toHours() + " ч "
                 + getDuration().toMinutesPart() + " мин" // - оставшиеся минуты
-                + ", Цена: " + price + " KZT";
+                + ", Цена: " + price + " KZT"
+                + ", статус: " + status;
     }
 
     public String getFlightNumber() {
@@ -108,6 +110,10 @@ public class Flight {
         return price;
     }
 
+    public FlightStatus getStatus() {
+        return status;
+    }
+
     public Seat findSeatByNumber(int number) {
         for (Seat seat : seats) {
             if (seat.getNumber() == number) {
@@ -127,5 +133,12 @@ public class Flight {
         }
 
         return availableSeats;
+    }
+
+    public void cancel(){
+        if(status == FlightStatus.CANCELLED){
+            throw new IllegalStateException("Рейс уже отменен");
+        }
+        status = FlightStatus.CANCELLED;
     }
 }

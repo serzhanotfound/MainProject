@@ -126,6 +126,10 @@ public class ConsoleInput {
                 System.out.println("Рейс не найден. Введите другой номер.");
                 continue;
             }
+            if (flight.getStatus() == FlightStatus.CANCELLED) {
+                System.out.println("Рейс отменён. Выберите другой рейс.");
+                continue;
+            }
             if (!flight.getDepartureTime().isAfter(LocalDateTime.now())) {
                 System.out.println("Рейс уже не активен");
                 continue;
@@ -185,6 +189,21 @@ public class ConsoleInput {
                 return arrivalDateTime;
             } catch (DateTimeParseException e) {
                 System.out.println("Неверный формат. Пример: 2026-12-10T14:30");
+            }
+        }
+    }
+
+    public static boolean confirmFlightCancellation(Scanner scanner){
+        while (true) {
+            System.out.println("1 — подтвердить отмену рейса, 0 — назад");
+            String input = scanner.nextLine().strip();
+            if (input.equals("1")) {
+                return true;
+            } else if (input.equals("0")) {
+                return false;
+            } else {
+                System.out.println("Неправильный ввод. Введите 1 или 0");
+                continue;
             }
         }
     }

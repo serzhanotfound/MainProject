@@ -39,10 +39,13 @@ public class SQLiteStorage implements AirlineRepository {
                         total_seats INTEGER NOT NULL CHECK (total_seats > 0),
                         departure_time TEXT NOT NULL,
                         price_minor INTEGER NOT NULL CHECK (price_minor > 0),
-                        arrival_time TEXT NOT NULL
+                        arrival_time TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'SCHEDULED'
+                            CHECK (status IN ('SCHEDULED', 'CANCELLED'))
                     ) STRICT;
                     """);
             ensureArrivalTimeColumn(connection);
+            ensureFlightStatusColumn(connection);
 
             statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS tickets (
@@ -112,8 +115,8 @@ public class SQLiteStorage implements AirlineRepository {
         String sql = """
                 INSERT INTO flights (
                     flight_number, departure_city, arrival_city,
-                    total_seats, departure_time, price_minor, arrival_time
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    total_seats, departure_time, price_minor, arrival_time, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -125,6 +128,7 @@ public class SQLiteStorage implements AirlineRepository {
                 statement.setString(5, flight.getDepartureTime().toString());
                 statement.setLong(6, toMinorUnits(flight.getPrice()));
                 statement.setString(7, flight.getArrivalTime().toString());
+                statement.setString(8, flight.getStatus().name());
 
                 statement.executeUpdate();
             }
@@ -173,7 +177,7 @@ public class SQLiteStorage implements AirlineRepository {
 
         String sql = """
                 SELECT flight_number, departure_city, arrival_city,
-                       total_seats, departure_time, price_minor, arrival_time
+                       total_seats, departure_time, price_minor, arrival_time, status
                 FROM flights
                 ORDER BY flight_number
                 """;
@@ -204,6 +208,12 @@ public class SQLiteStorage implements AirlineRepository {
                         LocalDateTime.parse(result.getString("departure_time")),
                         BigDecimal.valueOf(result.getLong("price_minor"), 2),
                         LocalDateTime.parse(arrivalText));
+
+                FlightStatus savedStatus = FlightStatus.valueOf(result.getString("status"));
+
+                if (savedStatus == FlightStatus.CANCELLED) {
+                    flight.cancel();
+                }
 
                 String normalizedNumber = flight.getFlightNumber().toUpperCase(Locale.ROOT);
 
@@ -266,6 +276,13 @@ public class SQLiteStorage implements AirlineRepository {
                 Passenger passenger = new Passenger(
                         result.getString("first_name"),
                         result.getString("last_name"));
+
+                TicketStatus status = TicketStatus.valueOf(result.getString("status"));
+
+                if (status == TicketStatus.ACTIVE && flight.getStatus() == FlightStatus.CANCELLED) {
+                    throw new IllegalArgumentException("У отменённого рейса " + flight.getFlightNumber() + 
+                                                        " обнаружен действующий билет.");
+                }
 
                 Ticket ticket = Ticket.restore(
                         ticketNumber,
@@ -350,6 +367,28 @@ public class SQLiteStorage implements AirlineRepository {
                 statement.executeUpdate(
                         "ALTER TABLE flights ADD COLUMN arrival_time TEXT");
             }
+        }
+    }
+
+    private static void ensureFlightStatusColumn(Connection connection)
+            throws SQLException {
+
+        try (Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery("PRAGMA table_info(flights)")) {
+
+            while (result.next()) {
+                if ("status".equals(result.getString("name"))) {
+                    return;
+                }
+            }
+        }
+
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    ALTER TABLE flights
+                    ADD COLUMN status TEXT NOT NULL DEFAULT 'SCHEDULED'
+                        CHECK (status IN ('SCHEDULED', 'CANCELLED'))
+                    """);
         }
     }
 }

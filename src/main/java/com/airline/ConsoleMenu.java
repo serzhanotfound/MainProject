@@ -12,9 +12,9 @@ import java.sql.SQLException;
 import java.nio.file.Files;
 
 public class ConsoleMenu {
-    
-    public void run(){
-        Path databaseFile = Path.of("airline.db").toAbsolutePath();
+
+    public void run() {
+        Path databaseFile = Path.of("airline.db");
         AirlineRepository repository = new SQLiteStorage();
 
         ArrayList<Flight> flights;
@@ -60,9 +60,10 @@ public class ConsoleMenu {
             System.out.println(
                     "1. Показать все рейсы \n2. Найти рейсы по городу прибытия " +
                             "\n3. Купить билеты \n4. Показать купленные билеты " +
-                            "\n5. Отменить Билет \n6. Показать свободные места " +
+                            "\n5. Отменить Билет \n6. Показать схему мест рейса " +
                             "\n7. Добавить рейсы " +
-                            "\n8. Сохранить рейсы \n0. Выход");
+                            "\n8. Сохранить рейсы " +
+                            "\n9. Отменить рейс. \n0. Выход");
             System.out.println("Выберите действие: ");
             choice = scanner.nextLine().strip();
 
@@ -89,23 +90,25 @@ public class ConsoleMenu {
                 case "3" -> {
                     try {
                         Flight flight = ConsoleInput.readFlightForPurchase(scanner, flights);
-                        if(flight == null){
+                        if (flight == null) {
                             System.out.println("Покупка отменена.");
                             break;
                         }
                         String firstName = ConsoleInput.readRequiredText(scanner, "Введите имя: ");
-                        if(firstName == null){
+                        if (firstName == null) {
                             System.out.println("Покупка отменена.");
                             break;
                         }
                         String lastName = ConsoleInput.readRequiredText(scanner, "Введите фамилию: ");
-                        if(lastName == null){
+                        if (lastName == null) {
                             System.out.println("Покупка отменена.");
                             break;
                         }
 
+                        printSeatMap(flight);
+
                         Seat seat = ConsoleInput.readAvailableSeat(scanner, flight);
-                        if(seat == null){
+                        if (seat == null) {
                             System.out.println("Покупка отменена.");
                             break;
                         }
@@ -117,7 +120,7 @@ public class ConsoleMenu {
                         System.out.println("Место: " + seat.getNumber());
                         System.out.println("К оплате: " + flight.getPrice() + " KZT");
 
-                        if(!ConsoleInput.confirmPurchase(scanner)){
+                        if (!ConsoleInput.confirmPurchase(scanner)) {
                             System.out.println("Покупка отменена.");
                             break;
                         }
@@ -177,16 +180,7 @@ public class ConsoleMenu {
                             throw new IllegalArgumentException("Рейс не найден");
                         }
 
-                        ArrayList<Seat> availableSeats = selectedflight.findAvailableSeats();
-                        if (availableSeats.isEmpty()) {
-                            System.out.println("Нету свободных мест");
-                        } else {
-                            System.out.println("Свободных мест: " + availableSeats.size());
-
-                            for (Seat seat : availableSeats) {
-                                System.out.println(seat);
-                            }
-                        }
+                        printSeatMap(selectedflight);
 
                     } catch (IllegalArgumentException e) {
                         System.out.println("Ошибка данных: " + e.getMessage());
@@ -194,19 +188,19 @@ public class ConsoleMenu {
                 }
                 case "7" -> {
                     try {
-                        
+
                         String flightNumber = ConsoleInput.readNewFlightNumber(scanner, flights);
-                        if(flightNumber == null){
+                        if (flightNumber == null) {
                             System.out.println("Создание рейса отменено.");
                             break;
                         }
                         String departureCity = ConsoleInput.readRequiredText(scanner, "Введите город отправления: ");
-                        if(departureCity == null){
+                        if (departureCity == null) {
                             System.out.println("Создание рейса отменено.");
                             break;
                         }
                         String arrivalCity = ConsoleInput.readArrivalCity(scanner, departureCity);
-                        if(arrivalCity == null){
+                        if (arrivalCity == null) {
                             System.out.println("Создание рейса отменено.");
                             break;
                         }
@@ -216,7 +210,7 @@ public class ConsoleMenu {
                             break;
                         }
                         BigDecimal price = ConsoleInput.readPrice(scanner);
-                        if(price == null){
+                        if (price == null) {
                             System.out.println("Создание рейса отменено.");
                             break;
                         }
@@ -227,7 +221,7 @@ public class ConsoleMenu {
                         }
 
                         LocalDateTime arrivalDateTime = ConsoleInput.readArrivalDateTime(scanner, departureDateTime);
-                        if(arrivalDateTime == null){
+                        if (arrivalDateTime == null) {
                             System.out.println("Создание рейса отменено.");
                             break;
                         }
@@ -252,6 +246,44 @@ public class ConsoleMenu {
                         System.out.println("Ошибка сохранения: " + e.getMessage());
                     } catch (IllegalArgumentException e) {
                         System.out.println("Ошибка данных: " + e.getMessage());
+                    }
+                }
+                case "9" -> {
+                    try {
+                        String flightNumber = ConsoleInput.readRequiredText(scanner, "Введите номер рейса: ");
+                        if (flightNumber == null) {
+                            System.out.println("Отмена рейса отменена.");
+                            break;
+                        }
+
+                        Flight flight = FlightService.findFlightByNumber(flights, flightNumber);
+                        if (flight == null) {
+                            throw new IllegalArgumentException("Рейс не найден");
+                        }
+
+                        System.out.println(flight);
+                        int activeTickets = 0;
+
+                        for (Ticket ticket : tickets) {
+                            if (ticket.getFlight() == flight && ticket.getStatus() == TicketStatus.ACTIVE) {
+                                activeTickets++;
+                            }
+                        }
+                        System.out.println("При отмене рейса будут отменены билеты: " + activeTickets);
+
+                        if (!ConsoleInput.confirmFlightCancellation(scanner)) {
+                            System.out.println("Отмена рейса не подтверждена");
+                            break;
+                        } else {
+                            int cancelledTickets = flightService.cancelFlight(flight, tickets);
+
+                            System.out.println("Рейс отменён.");
+                            System.out.println("Отменено билетов: " + cancelledTickets);
+                        }
+                    } catch (IllegalArgumentException e) {
+                        System.out.println("Ошибка данных: " + e.getMessage());
+                    } catch (IllegalStateException e) {
+                        System.out.println("Отмена невозможна: " + e.getMessage());
                     }
                 }
                 case "0" -> {
@@ -335,5 +367,34 @@ public class ConsoleMenu {
         return maxNumber + 1;
     }
 
-}
+    private static void printSeatMap(Flight flight) {
+        System.out.println("\n=== Схема мест рейса " + flight.getFlightNumber() + " ===");
+        System.out.printf("%-12s%-12s%-12s    %-12s%-12s%-12s%n",
+                "A", "B", "C", "D", "E", "F");
 
+        for (int number = 1; number <= flight.getTotalSeats(); number++) {
+            Seat seat = flight.findSeatByNumber(number);
+
+            String status = seat.isBooked() ? "занято" : "своб.";
+            String cell = "[" + number + " " + status + "]";
+
+            System.out.printf("%-12s", cell);
+            if (number % 6 == 3) {
+                System.out.print("    ");
+            }
+
+            // После шестого места начинаем новый ряд.
+            if (number % 6 == 0) {
+                System.out.println();
+            }
+        }
+
+        // Завершаем строку, если последний ряд неполный.
+        if (flight.getTotalSeats() % 6 != 0) {
+            System.out.println();
+        }
+
+        System.out.println();
+    }
+
+}

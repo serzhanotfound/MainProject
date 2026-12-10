@@ -36,4 +36,29 @@ public class FlightService {
         }
         return null;
     }
+
+    public int cancelFlight(Flight flight, ArrayList<Ticket> tickets){
+        if(flight == null){
+            throw new IllegalArgumentException("Рейс не найден");
+        }
+        if(tickets == null){
+            throw new IllegalArgumentException("Список билетов не указан");
+        }
+        if(flight.getStatus() == FlightStatus.CANCELLED){
+            throw new IllegalStateException("Рейс уже отменен");
+        }
+        if(!flight.getDepartureTime().isAfter(LocalDateTime.now())){
+            throw new IllegalStateException("Время вылета уже наступило"); 
+        }
+        int cancelledTickets = 0;
+        for(Ticket ticket : tickets){
+            if(ticket.getFlight() == flight && ticket.getStatus() == TicketStatus.ACTIVE){
+                ticket.cancel();
+                cancelledTickets++;
+            }
+        }
+        flight.cancel();
+        return cancelledTickets;
+        
+    }
 }
