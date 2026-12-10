@@ -53,7 +53,7 @@ public class ConsoleInput {
             try {
                 BigDecimal price = new BigDecimal(input);
                 if (price.compareTo(BigDecimal.ZERO) <= 0 || price.scale() > 2) {
-                    System.out.println( "Цена должна быть положительной и иметь не более двух знаков после точки.");
+                    System.out.println("Цена должна быть положительной и иметь не более двух знаков после точки.");
                     continue;
                 }
                 return price.setScale(2);
@@ -111,7 +111,7 @@ public class ConsoleInput {
                 System.out.println("Города отправления и прибытия должны различаться.");
                 continue;
             }
-            return arrivalCity; 
+            return arrivalCity;
         }
     }
 
@@ -137,19 +137,55 @@ public class ConsoleInput {
     public static Seat readAvailableSeat(Scanner scanner, Flight flight) {
         while (true) {
             Integer seatNumber = readPositiveInt(scanner, "Введите номер места: ");
-            if(seatNumber == null){
+            if (seatNumber == null) {
                 return null;
             }
             Seat seat = flight.findSeatByNumber(seatNumber);
-            if(seat == null){
+            if (seat == null) {
                 System.out.println("Такого места нет. Введите другой номер.");
                 continue;
             }
-            if(seat.isBooked()){
+            if (seat.isBooked()) {
                 System.out.println("Данное место уже занято, выберите другое место!");
                 continue;
             }
             return seat;
+        }
+    }
+
+    public static boolean confirmPurchase(Scanner scanner) {
+        while (true) {
+            System.out.println("1 — подтвердить покупку, 0 — отменить");
+            String input = scanner.nextLine().strip();
+            if (input.equals("1")) {
+                return true;
+            } else if (input.equals("0")) {
+                return false;
+            } else {
+                System.out.println("Неправильный ввод. Введите 1 или 0");
+                continue;
+            }
+        }
+    }
+
+    public static LocalDateTime readArrivalDateTime(Scanner scanner, LocalDateTime departureDateTime) {
+        while (true) {
+            System.out.println("Введите дату прибытия (пример: 2026-12-20T20:45): " + "\n0 - Отмена");
+            String input = scanner.nextLine().strip();
+
+            if (input.equals("0")) {
+                return null;
+            }
+            try {
+                LocalDateTime arrivalDateTime = LocalDateTime.parse(input);
+                if (!arrivalDateTime.isAfter(departureDateTime)) {
+                    System.out.println("Прибытие должно быть позже отправления.");
+                    continue;
+                }
+                return arrivalDateTime;
+            } catch (DateTimeParseException e) {
+                System.out.println("Неверный формат. Пример: 2026-12-10T14:30");
+            }
         }
     }
 

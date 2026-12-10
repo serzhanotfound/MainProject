@@ -111,6 +111,17 @@ public class ConsoleMenu {
                         }
                         Passenger newPassenger = new Passenger(firstName, lastName);
 
+                        System.out.println("=== Проверьте данные покупки ===");
+                        System.out.println(flight);
+                        System.out.println("Пассажир: " + newPassenger);
+                        System.out.println("Место: " + seat.getNumber());
+                        System.out.println("К оплате: " + flight.getPrice() + " KZT");
+
+                        if(!ConsoleInput.confirmPurchase(scanner)){
+                            System.out.println("Покупка отменена.");
+                            break;
+                        }
+
                         String ticketNumber = "T" + nextTicketNumber;
 
                         Ticket newTicket = service.buyTicket(ticketNumber, flight, newPassenger, seat.getNumber());
@@ -200,7 +211,10 @@ public class ConsoleMenu {
                             break;
                         }
                         Integer totalSeats = ConsoleInput.readPositiveInt(scanner, "Введите кол-во мест: ");
-                        
+                        if (totalSeats == null) {
+                            System.out.println("Создание рейса отменено.");
+                            break;
+                        }
                         BigDecimal price = ConsoleInput.readPrice(scanner);
                         if(price == null){
                             System.out.println("Создание рейса отменено.");
@@ -212,8 +226,14 @@ public class ConsoleMenu {
                             break;
                         }
 
+                        LocalDateTime arrivalDateTime = ConsoleInput.readArrivalDateTime(scanner, departureDateTime);
+                        if(arrivalDateTime == null){
+                            System.out.println("Создание рейса отменено.");
+                            break;
+                        }
+
                         Flight newFlight = flightService.createFlight(flightNumber, departureCity, arrivalCity,
-                                totalSeats, departureDateTime, price);
+                                totalSeats, departureDateTime, price, arrivalDateTime);
 
                         flights.add(newFlight);
 

@@ -11,7 +11,8 @@ public class FlightService {
             String arrivalCity,
             int totalSeats,
             LocalDateTime departureDateTime,
-            BigDecimal price) {
+            BigDecimal price,
+            LocalDateTime arrivalDateTime) {
         if (departureDateTime == null) {
             throw new IllegalArgumentException(
                     "Дата и время отправления должны быть указаны!");
@@ -24,7 +25,7 @@ public class FlightService {
 
         return new Flight(
                 flightNumber, departureCity, arrivalCity,
-                totalSeats, departureDateTime, price);
+                totalSeats, departureDateTime, price, arrivalDateTime);
     }
 
     public static Flight findFlightByNumber(ArrayList<Flight> flights, String flightNumber) {

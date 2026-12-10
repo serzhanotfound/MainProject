@@ -20,7 +20,8 @@ public class SQLiteStorageCheck {
 
         Flight flight = new Flight(
                 "CHECK101", "Алматы", "Астана", 2,
-                LocalDateTime.now().plusDays(1), price);
+                LocalDateTime.parse("2026-12-21T13:40"), price,
+                LocalDateTime.parse("2026-12-21T15:00"));
 
         Passenger passenger = new Passenger("Алия", "Омарова");
         TicketService service = new TicketService();

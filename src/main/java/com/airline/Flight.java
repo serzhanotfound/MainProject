@@ -3,8 +3,9 @@ package com.airline;
 import java.util.ArrayList;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+import java.time.Duration;
 
-public class Flight{
+public class Flight {
     private String flightNumber;
     private String departureCity;
     private String arrivalCity;
@@ -12,34 +13,46 @@ public class Flight{
     private ArrayList<Seat> seats = new ArrayList<>();
     private LocalDateTime departureDateTime;
     private BigDecimal price;
+    private LocalDateTime arrivalDateTime;
 
-    public Flight(String flightNumber, String departureCity, String arrivalCity, int totalSeats, LocalDateTime departureDateTime, BigDecimal price){
-    
-    if(flightNumber == null || flightNumber.isBlank()){
-        throw new IllegalArgumentException("Номер рейса не должно быть пустым!");
-    }
-    if(departureCity == null || departureCity.isBlank()){
-        throw new IllegalArgumentException("Город отправки не должно быть пустым!");
-    } 
-    if(arrivalCity == null || arrivalCity.isBlank()){
-        throw new IllegalArgumentException("Город прибытия не должно быть пустым!");
-    }
-    if(departureCity.strip().equalsIgnoreCase(arrivalCity.strip())){
-        throw new IllegalArgumentException("Город отправки не должно совпадать с городом прибытия!");
-    }
-    if(totalSeats <= 0){
-        throw new IllegalArgumentException("Количетсво мест должно быть больше нуля!");
-    }
-    if(departureDateTime == null){
-        throw new IllegalArgumentException("Дата и время отправления не должно быть пустым!");
-    }
-    if(price == null || price.compareTo(BigDecimal.ZERO) <= 0 || price.scale() > 2){
-        throw new IllegalArgumentException("Укажите положительную цену с не более чем двумя знаками после точки.");
-    }
+    public Flight(String flightNumber, String departureCity, String arrivalCity,
+            int totalSeats, LocalDateTime departureDateTime, BigDecimal price,
+            LocalDateTime arrivalDateTime) {
 
-    for(int number = 1; number <= totalSeats; number++){
-        seats.add(new Seat(number));
-    }
+        if (flightNumber == null || flightNumber.isBlank()) {
+            throw new IllegalArgumentException("Номер рейса не должно быть пустым!");
+        }
+        if (departureCity == null || departureCity.isBlank()) {
+            throw new IllegalArgumentException("Город отправки не должно быть пустым!");
+        }
+        if (arrivalCity == null || arrivalCity.isBlank()) {
+            throw new IllegalArgumentException("Город прибытия не должно быть пустым!");
+        }
+        if (departureCity.strip().equalsIgnoreCase(arrivalCity.strip())) {
+            throw new IllegalArgumentException("Город отправки не должно совпадать с городом прибытия!");
+        }
+        if (totalSeats <= 0) {
+            throw new IllegalArgumentException("Количетсво мест должно быть больше нуля!");
+        }
+        if (departureDateTime == null) {
+            throw new IllegalArgumentException("Дата и время отправления не должно быть пустым!");
+        }
+        if (arrivalDateTime == null) {
+            throw new IllegalArgumentException(
+                    "Дата и время прибытия должны быть указаны.");
+        }
+
+        if (!arrivalDateTime.isAfter(departureDateTime)) {
+            throw new IllegalArgumentException(
+                    "Прибытие должно быть позже отправления.");
+        }
+        if (price == null || price.compareTo(BigDecimal.ZERO) <= 0 || price.scale() > 2) {
+            throw new IllegalArgumentException("Укажите положительную цену с не более чем двумя знаками после точки.");
+        }
+
+        for (int number = 1; number <= totalSeats; number++) {
+            seats.add(new Seat(number));
+        }
 
         this.flightNumber = flightNumber.strip();
         this.departureCity = departureCity.strip();
@@ -47,57 +60,68 @@ public class Flight{
         this.totalSeats = totalSeats;
         this.departureDateTime = departureDateTime;
         this.price = price.setScale(2);
+        this.arrivalDateTime = arrivalDateTime;
     }
 
-
     @Override
-    public String toString(){
+    public String toString() {
         return "Рейс: " + flightNumber
                 + ": " + departureCity
                 + " -> " + arrivalCity
                 + ", мест: " + totalSeats
                 + ", вылет: " + departureDateTime
+                + ", прибытие: " + arrivalDateTime
+                + ", длительность: " + getDuration().toHours() + " ч "
+                + getDuration().toMinutesPart() + " мин" // - оставшиеся минуты
                 + ", Цена: " + price + " KZT";
-            }
+    }
 
-    public String getFlightNumber(){
+    public String getFlightNumber() {
         return flightNumber;
     }
-    
-    public String getDepartureCity(){
+
+    public String getDepartureCity() {
         return departureCity;
     }
 
-    public String getArrivalCity(){
-        return arrivalCity;    
+    public String getArrivalCity() {
+        return arrivalCity;
     }
 
-    public int getTotalSeats(){
+    public int getTotalSeats() {
         return totalSeats;
     }
 
-    public LocalDateTime getDepartureTime(){
+    public LocalDateTime getDepartureTime() {
         return departureDateTime;
     }
 
-    public BigDecimal getPrice(){
+    public LocalDateTime getArrivalTime(){
+        return arrivalDateTime;
+    }
+
+    public Duration getDuration(){
+        return Duration.between(departureDateTime, arrivalDateTime); //промежуток между отправлением и прибытием
+    }
+
+    public BigDecimal getPrice() {
         return price;
     }
 
-    public Seat findSeatByNumber(int number){
-        for(Seat seat : seats){
-            if(seat.getNumber() == number){
+    public Seat findSeatByNumber(int number) {
+        for (Seat seat : seats) {
+            if (seat.getNumber() == number) {
                 return seat;
             }
-        
+
         }
         return null;
     }
 
-    public ArrayList<Seat> findAvailableSeats(){
+    public ArrayList<Seat> findAvailableSeats() {
         ArrayList<Seat> availableSeats = new ArrayList<>();
-        for(Seat seat : seats ){
-            if(!seat.isBooked()){
+        for (Seat seat : seats) {
+            if (!seat.isBooked()) {
                 availableSeats.add(seat);
             }
         }

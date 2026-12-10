@@ -38,9 +38,11 @@ public class SQLiteStorage implements AirlineRepository {
                         arrival_city TEXT NOT NULL,
                         total_seats INTEGER NOT NULL CHECK (total_seats > 0),
                         departure_time TEXT NOT NULL,
-                        price_minor INTEGER NOT NULL CHECK (price_minor > 0)
+                        price_minor INTEGER NOT NULL CHECK (price_minor > 0),
+                        arrival_time TEXT NOT NULL
                     ) STRICT;
                     """);
+            ensureArrivalTimeColumn(connection);
 
             statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS tickets (
@@ -110,8 +112,8 @@ public class SQLiteStorage implements AirlineRepository {
         String sql = """
                 INSERT INTO flights (
                     flight_number, departure_city, arrival_city,
-                    total_seats, departure_time, price_minor
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    total_seats, departure_time, price_minor, arrival_time
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -122,6 +124,7 @@ public class SQLiteStorage implements AirlineRepository {
                 statement.setInt(4, flight.getTotalSeats());
                 statement.setString(5, flight.getDepartureTime().toString());
                 statement.setLong(6, toMinorUnits(flight.getPrice()));
+                statement.setString(7, flight.getArrivalTime().toString());
 
                 statement.executeUpdate();
             }
@@ -170,7 +173,7 @@ public class SQLiteStorage implements AirlineRepository {
 
         String sql = """
                 SELECT flight_number, departure_city, arrival_city,
-                       total_seats, departure_time, price_minor
+                       total_seats, departure_time, price_minor, arrival_time
                 FROM flights
                 ORDER BY flight_number
                 """;
@@ -185,6 +188,13 @@ public class SQLiteStorage implements AirlineRepository {
                     throw new IllegalArgumentException(
                             "Некорректное количество мест: " + seatCount);
                 }
+                String arrivalText = result.getString("arrival_time");
+
+                if (arrivalText == null || arrivalText.isBlank()) {
+                    throw new IllegalArgumentException(
+                            "Для рейса " + result.getString("flight_number")
+                                    + " не указано время прибытия.");
+                }
 
                 Flight flight = new Flight(
                         result.getString("flight_number"),
@@ -192,7 +202,8 @@ public class SQLiteStorage implements AirlineRepository {
                         result.getString("arrival_city"),
                         (int) seatCount,
                         LocalDateTime.parse(result.getString("departure_time")),
-                        BigDecimal.valueOf(result.getLong("price_minor"), 2));
+                        BigDecimal.valueOf(result.getLong("price_minor"), 2),
+                        LocalDateTime.parse(arrivalText));
 
                 String normalizedNumber = flight.getFlightNumber().toUpperCase(Locale.ROOT);
 
@@ -318,4 +329,27 @@ public class SQLiteStorage implements AirlineRepository {
         }
     }
 
+    private static void ensureArrivalTimeColumn(Connection connection)
+            throws SQLException {
+
+        boolean columnExists = false;
+
+        try (Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery("PRAGMA table_info(flights)")) {
+
+            while (result.next()) {
+                if ("arrival_time".equals(result.getString("name"))) {
+                    columnExists = true;
+                    break;
+                }
+            }
+        }
+
+        if (!columnExists) {
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate(
+                        "ALTER TABLE flights ADD COLUMN arrival_time TEXT");
+            }
+        }
+    }
 }
