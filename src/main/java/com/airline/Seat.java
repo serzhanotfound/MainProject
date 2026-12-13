@@ -21,7 +21,7 @@ public class Seat {
 
     public void book(){
         if(booked){
-            throw new IllegalStateException("Уже занято");
+            throw new SeatAlreadyBookedException("Место №" + number + " уже занято.");
         }
             booked = true;
     }

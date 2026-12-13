@@ -1,5 +1,8 @@
 package com.airline;
+
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 
 public class TicketService {
     public Ticket buyTicket(String ticketNumber, 
@@ -23,6 +26,17 @@ public class TicketService {
         seat.book();
 
         return ticket;
+    }
+
+    public BigDecimal calculateActiveTicketsTotal(ArrayList<Ticket> tickets){
+        return tickets.stream().filter(ticket -> ticket.getStatus() == TicketStatus.ACTIVE)
+                                .map(ticket -> ticket.getPriceAtPurchase())
+                                .reduce(BigDecimal.ZERO, (sum, price) -> sum.add(price));
+                                /*Накапливает общую сумму:
+                                  - BigDecimal.ZERO — начальное значение.
+                                  - sum — накопленная сумма.
+                                  - price — очередная цена.
+                                  - sum.add(price) возвращает новую сумму. */
     }
     
 }

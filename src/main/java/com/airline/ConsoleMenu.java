@@ -10,6 +10,9 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.nio.file.Files;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 
 public class ConsoleMenu {
 
@@ -63,17 +66,38 @@ public class ConsoleMenu {
                             "\n5. Отменить Билет \n6. Показать схему мест рейса " +
                             "\n7. Добавить рейсы " +
                             "\n8. Сохранить рейсы " +
-                            "\n9. Отменить рейс. \n0. Выход");
+                            "\n9. Отменить рейс " + 
+                            "\n10. Показать статистику \n0. Выход");
             System.out.println("Выберите действие: ");
             choice = scanner.nextLine().strip();
 
             switch (choice) {
                 case "1" -> {
-                    for (Flight flight : flights) { // «для каждого рейса flight из списка flights выполнить тело цикла»
+                    String sortChoice = ConsoleInput.readRequiredText(scanner,
+                            "Выберите сортировку: \n1 - по цене \n2 - по времени вылета");
+                    if (sortChoice == null) {
+                        break;
+                    }
+                    ArrayList<Flight> sortedFlights = new ArrayList<>(flights); // Создаём копию списка
+                    if (sortChoice.equals("1")) {
+                        Comparator<Flight> byPrice = (first, second) -> first.getPrice().compareTo(second.getPrice());
+                        // first и second — два объекта Flight. Запись со стрелкой называется
+                        // лямбда-выражением.
+
+                        sortedFlights.sort(byPrice);
+                    } else if (sortChoice.equals("2")) {
+                        Comparator<Flight> byDepartureTime = (first, second) -> first.getDepartureTime()
+                                .compareTo(second.getDepartureTime());
+                        sortedFlights.sort(byDepartureTime);
+                    } else {
+                        System.out.println("Неизвестный вариант сортировки");
+                        break;
+                    }
+                    for (Flight flight : sortedFlights) {
                         System.out.println(flight);
 
                     }
-                    System.out.println("Всего рейсов: " + flights.size());
+                    System.out.println("Всего рейсов: " + sortedFlights.size());
                 }
                 case "2" -> {
                     try {
@@ -286,6 +310,21 @@ public class ConsoleMenu {
                         System.out.println("Отмена невозможна: " + e.getMessage());
                     }
                 }
+                case "10" -> {
+                    List<Flight> availableFlights = flightService.findFlightsForSale(flights);
+                    System.out.println("===== Доступных для покупки рейсов =====");
+                    for(Flight flight : availableFlights){
+                        System.out.println(flight);
+                    }
+
+                    Map<String, Long> flightsByCity = flightService.countFlightsByDestination(availableFlights);
+
+                    System.out.println("==== Доступные рейсы по городам прибытия: ====");
+                    flightsByCity.forEach((city, count) -> System.out.println(city + " - " + count));
+
+                    BigDecimal total = service.calculateActiveTicketsTotal(tickets);
+                    System.out.println(" === Общая стоимость действующих билетов: " + total + " KZT ===");
+                }
                 case "0" -> {
                     System.out.println("Завершено!");
                 }
@@ -335,12 +374,9 @@ public class ConsoleMenu {
     }
 
     private static Ticket findTicketByNumber(ArrayList<Ticket> tickets, String ticketNumber) {
-        for (Ticket ticket : tickets) {
-            if (ticket.getTicketNumber().equalsIgnoreCase(ticketNumber)) {
-                return ticket;
-            }
-        }
-        return null;
+
+        return SearchUtils.findByNumber(tickets, ticketNumber, ticket -> ticket.getTicketNumber());
+    
     }
 
     private static int findNextTicketNumber(ArrayList<Ticket> tickets) {
