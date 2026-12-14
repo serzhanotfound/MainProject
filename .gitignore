@@ -1,0 +1,34 @@
+# Maven
+/target/
+
+# Java
+/bin/
+*.class
+
+# VS Code
+/.vscode/
+
+# IntelliJ IDEA
+/.idea/
+*.iml
+
+# SQLite temporary files
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Test database
+/test.db
+
+# Backup files
+*.bak
+*.tmp
+
+# Logs
+*.log
+*.dump
+*.dumpstream
+
+# Windows
+Thumbs.db
+Desktop.ini
